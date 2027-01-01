@@ -45,13 +45,22 @@ jobs:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           : "${RENDER_DEPLOY_HOOK_URL:?Missing Render deploy hook}"
+          hook_pattern='^https://api\.render\.com/deploy/srv-[a-zA-Z0-9_-]+\?([^[:space:]#]*&)?key=[^&[:space:]#]+(&[^[:space:]#]*)?$'
+          if [[ ! "$RENDER_DEPLOY_HOOK_URL" =~ $hook_pattern ]]; then
+            echo "::error::Update RENDER_DEPLOY_HOOK_URL with the full URL from Render service Settings > Deploy > Deploy Hook, including the key."
+            exit 1
+          fi
           for attempt in 1 2 3; do
             response=$(curl -sS --max-time 30 -o /dev/null \
               -w '%{http_code} %header{retry-after}' -X POST "$RENDER_DEPLOY_HOOK_URL")
             read -r status delay <<< "$response"
-            if [[ $status == 2?? ]]; then
+            if [[ $status == 200 || $status == 202 ]]; then
               echo "Render accepted the deploy request (HTTP $status)."
               exit 0
+            fi
+            if [[ $status == 3?? ]]; then
+              echo "::error::Render redirected the hook (HTTP $status). Deploy unconfirmed. Check Render Events and verify the current Deploy Hook in GitHub Secrets."
+              exit 1
             fi
             if [[ $status != 429 || $attempt == 3 ]]; then
               echo "::error::Render deploy hook returned HTTP $status on attempt $attempt."
