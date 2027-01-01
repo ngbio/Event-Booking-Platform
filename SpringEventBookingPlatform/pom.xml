@@ -13,6 +13,12 @@
     </properties>
     
     <dependencies>
+        <!-- Match the Logback provider and bridges from Spring Boot starter logging. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>2.0.16</version>
+        </dependency>
         <dependency>
             <groupId>jakarta.platform</groupId>
             <artifactId>jakarta.jakartaee-api</artifactId>
