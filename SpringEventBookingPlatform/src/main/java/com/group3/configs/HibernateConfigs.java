@@ -38,8 +38,9 @@ public class HibernateConfigs {
         config.setJdbcUrl(env.getProperty("DB_URL", env.getProperty("hibernate.connection.url")));
         config.setUsername(env.getProperty("DB_USERNAME", env.getProperty("hibernate.connection.username")));
         config.setPassword(env.getProperty("DB_PASSWORD", env.getProperty("hibernate.connection.password")));
-        config.setMaximumPoolSize(getIntProperty("HIKARI_MAXIMUM_POOL_SIZE", "hikari.maximumPoolSize", 10));
-        config.setMinimumIdle(getIntProperty("HIKARI_MINIMUM_IDLE", "hikari.minimumIdle", 2));
+        config.setMaximumPoolSize(getIntProperty("HIKARI_MAXIMUM_POOL_SIZE", "hikari.maximumPoolSize", 5));
+        config.setMinimumIdle(getIntProperty("HIKARI_MINIMUM_IDLE", "hikari.minimumIdle", 1));
+        config.setConnectionTimeout(getIntProperty("HIKARI_CONNECTION_TIMEOUT", "hikari.connectionTimeout", 10000));
 
         return new HikariDataSource(config);
     }
