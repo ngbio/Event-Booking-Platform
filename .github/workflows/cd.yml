@@ -18,6 +18,9 @@ jobs:
   deploy-backend-render:
     name: Deploy backend to Render
     runs-on: ubuntu-latest
+    concurrency:
+      group: render-backend
+      cancel-in-progress: true
     env:
       MAVEN_OPTS: -Xmx2048m -XX:MaxMetaspaceSize=512m
 
@@ -37,11 +40,30 @@ jobs:
         run: mvn --batch-mode package -DskipTests
 
       - name: Trigger Render deploy
+        timeout-minutes: 6
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          test -n "$RENDER_DEPLOY_HOOK_URL"
-          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          : "${RENDER_DEPLOY_HOOK_URL:?Missing Render deploy hook}"
+          for attempt in 1 2 3; do
+            response=$(curl -sS --max-time 30 -o /dev/null \
+              -w '%{http_code} %header{retry-after}' -X POST "$RENDER_DEPLOY_HOOK_URL")
+            read -r status delay <<< "$response"
+            if [[ $status == 2?? ]]; then
+              echo "Render accepted the deploy request (HTTP $status)."
+              exit 0
+            fi
+            if [[ $status != 429 || $attempt == 3 ]]; then
+              echo "::error::Render deploy hook returned HTTP $status on attempt $attempt."
+              exit 1
+            fi
+            # Wait through the per-service rate limit window by default.
+            if [[ ! $delay =~ ^[1-9][0-9]*$ ]]; then
+              delay=65
+            fi
+            echo "::warning::Render returned HTTP 429. Retrying in $delay seconds."
+            sleep "$delay"
+          done
 
   deploy-frontend-cloudflare:
     name: Deploy frontend to Cloudflare Pages
